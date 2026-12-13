@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Indexr\Otel\Symfony;
 
+use Indexr\Otel\Core\BrowserEndpoint;
 use Indexr\Otel\Core\ExceptionContext;
 use Indexr\Otel\Core\MethodHookManifestRefresher;
 use Indexr\Otel\Core\MethodHookRegistry;
@@ -87,6 +88,11 @@ final class KernelSubscriber implements EventSubscriberInterface
                 $parent,
             );
             $this->state->request()->tagBenchmark($request->headers->get(ServerRequestSpan::BENCHMARK_HEADER));
+            // The request stays its own trace; it only records which screen view sent it, and only when the browser
+            // says a page of this application sent it (same-origin with the session cookie), as the relay requires.
+            if (BrowserEndpoint::isFromOwnPage($request->headers->get('sec-fetch-site'), $request->cookies->all())) {
+                $this->state->request()->tagBrowserView($request->headers->get('traceparent'));
+            }
         } catch (Throwable) {
         }
     }
