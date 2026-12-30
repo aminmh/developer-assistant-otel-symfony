@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Indexr\Otel\Symfony;
 
 use Indexr\Otel\Core\BrowserEndpoint;
+use Indexr\Otel\Core\BrowserTraceId;
 use Indexr\Otel\Core\ExceptionContext;
 use Indexr\Otel\Core\MethodHookManifestRefresher;
 use Indexr\Otel\Core\MethodHookRegistry;
@@ -129,7 +130,12 @@ final class KernelSubscriber implements EventSubscriberInterface
                 if (!$this->state->request()->isRouted()) {
                     $this->recordRoute($event->getRequest(), null);
                 }
-                $this->state->request()->respond($event->getResponse()->getStatusCode());
+                $response = $event->getResponse();
+                $this->state->request()->respond($response->getStatusCode());
+                $headers = BrowserTraceId::headers($this->state->request()->activeSpan()?->context(), $event->getRequest()->headers->get('origin'));
+                foreach ($headers as $name => $value) {
+                    $response->headers->set($name, $value, false);      // added to what the application sends itself
+                }
             }
         } catch (Throwable) {
         }
